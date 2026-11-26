@@ -4,7 +4,7 @@ import {
   type NextFunction,
   Router,
 } from "express";
-import { getDb } from "../../config/db.ts";
+import { client, getDb } from "../../config/db.ts";
 import { ObjectId } from "mongodb";
 import { upload, originalFileName } from "../middleware/upload.ts";
 import path from "node:path";
@@ -29,7 +29,7 @@ interface WildCardParams {
   folderName: string[];
 }
 interface FileRecord {
-  // parent: string;
+  parent?: string;
   UploadType: string;
   ownerId: ObjectId;
   originalName: string;
@@ -49,11 +49,6 @@ router.post(
     const childrenDir: string | undefined = [...folderArr].pop();
     console.log("childrenDir", childrenDir);
     try {
-      for (const folderName of folderArr) {
-        createFolder(folderName);
-        parent = folderName;
-      }
-
       const duplicateFolder = await getDb()
         .collection<FolderRecord>("folder")
         .findOne({ parent: parent, folderPath: folderArr });
@@ -61,6 +56,14 @@ router.post(
       if (duplicateFolder) {
         return res.status(400).json({ error: "Folder Already Created!!" });
       }
+      let response;
+      for (const folderName of folderArr) {
+        const createRes = await createFolder(folderName);
+        parent = folderName;
+        console.log(parent);
+        response = createRes;
+      }
+      return res.status(201).json(response);
       // save Children
 
       // children array save
@@ -83,16 +86,21 @@ router.post(
             { $push: { children: childrenDir } },
             { returnDocument: "after" },
           );
+
+        const existFolder = await getDb()
+          .collection<FolderRecord>("folder")
+          .findOne({ folderName: folderName });
+        if (existFolder) {
+          return;
+        }
         const response = await getDb()
           .collection<FolderRecord>("folder")
           .insertOne(folderRecord);
-        if (!response) {
-          return res.status(404).json({ error: "Folder Not Found" });
-        }
-        return res.status(201).json({
+
+        return {
           message: "Folder Created Successfully",
           folderRecord: { ...folderRecord, _id: response.insertedId },
-        });
+        };
       }
     } catch (error) {
       console.error(error);
@@ -122,7 +130,7 @@ router.post(
       savedFilePath = req.file.path;
       const fileRecord: FileRecord = {
         UploadType: "file",
-        // parent: folderName,
+        parent: folderName,
         ownerId: new ObjectId(userId),
         originalName: req.file.originalname,
         storageName: originalFileName,
@@ -231,7 +239,7 @@ router.put(
 );
 
 router.delete(
-  "/folder/:folderDeleteId",
+  "/:folderDeleteId",
   async (
     req: Request<{ folderDeleteId: string }>,
     res: Response,
@@ -273,8 +281,44 @@ router.delete(
     }
   },
 );
+interface Move {
+  prevFolderName: string;
+  uploadType: string;
+}
 
-// router.post(
+router.patch("/:from-:to/", async (req, res) => {
+  const userId = req.session.userId;
+  const { from, to } = req.params;
+  const data: Move = req.body;
+  try {
+    console.log(data.prevFolderName === "/");
+    let children = data.prevFolderName === "/" ? from : data.prevFolderName;
+    getDb()
+      .collection<FileRecord>(data.uploadType === "file" ? "files" : "folder")
+      .findOneAndUpdate({ _id: new ObjectId(from) }, { $set: { parent: to } });
+
+    // FOlder children add
+
+    getDb()
+      .collection<FolderRecord>("folder")
+      .findOneAndUpdate(
+        { _id: new ObjectId(to) },
+        {
+          $push: {
+            children: children,
+          },
+        },
+      );
+    return res.status(201).json({ message: "Move Successfully" });
+  } catch (error) {
+    error instanceof Error
+      ? res.status(400).json({ error: error })
+      : res.status(400).json({ error: "Something Went Wrong" });
+  }
+  // MAKing FIle parent change
+});
+
+// router.post(`
 //   "/folderMove/:from-:to",
 //   async (req: Request<folderMove>, res: Response, next: NextFunction) => {
 //     const { from, to }: folderMove = req.params;
