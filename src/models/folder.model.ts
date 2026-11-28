@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "../../config/db.ts";
 
-import type { FolderRecord } from "../types.ts";
+import type { FolderRecord, FileRecord } from "../types.ts";
 export const FolderModel = {
   async isDuplicateFolder(folderPath: string[], userId: ObjectId) {
     return getDb()
@@ -34,4 +34,21 @@ export const FolderModel = {
   //       { upsert: true },
   //     );
   // },
+  async findFileAndFolder(deleteId: ObjectId) {
+    return Promise.all([
+      getDb()
+        .collection<FileRecord>("files")
+        .find({ parent: deleteId })
+        .toArray(),
+      getDb()
+        .collection<FolderRecord>("folder")
+        .find({ parent: deleteId })
+        .toArray(),
+    ]);
+  },
+  async deleteFolder(deleteId: ObjectId) {
+    return getDb()
+      .collection<FolderRecord>("folder")
+      .deleteOne({ _id: deleteId });
+  },
 };

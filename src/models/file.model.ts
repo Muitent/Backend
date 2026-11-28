@@ -6,12 +6,12 @@ export const FileModel = {
   async saveFile(fileRecord: FileRecord) {
     return getDb().collection<FileRecord>("files").insertOne(fileRecord);
   },
-  async isFolderCreated(FolderName: string, ownerId: ObjectId) {
+  async isFolderCreated(folderId: ObjectId, ownerId: ObjectId) {
     return getDb()
       .collection<FileRecord>("folder")
       .findOne({
         ownerId: new ObjectId(ownerId),
-        folderName: FolderName,
+        _id: folderId,
       });
   },
   async createFileRecord(fileRecord: FileRecord) {
@@ -19,13 +19,13 @@ export const FileModel = {
   },
   async saveFileIdInFolder(
     userId: ObjectId,
-    folderName: string,
+    folderId: ObjectId,
     insertedId: ObjectId,
   ) {
     getDb()
       .collection<FileRecord>("folder")
       .updateOne(
-        { ownerId: new ObjectId(userId), folderName: { $in: [folderName] } },
+        { ownerId: new ObjectId(userId), _id: folderId },
         { $push: { children: { $each: [String(insertedId)] } } },
       );
   },

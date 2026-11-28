@@ -1,15 +1,9 @@
+import { Router } from "express";
 import {
-  type Response,
-  type Request,
-  type NextFunction,
-  Router,
-} from "express";
-import { client, getDb } from "../../config/db.ts";
-import { ObjectId } from "mongodb";
-import { upload, originalFileName } from "../middleware/upload.ts";
-import path from "node:path";
-import { rm, unlink } from "node:fs/promises";
-import { createFolder, getFolder } from "../controller/folder.controller.ts";
+  createFolder,
+  deleteFolderAndFile,
+  getFolder,
+} from "../controller/folder.controller.ts";
 
 const router: Router = Router();
 
@@ -109,7 +103,7 @@ interface Move {
   prevFolderName: string;
   uploadType: string;
 }
-
+router.delete("/:folderDeleteId", deleteFolderAndFile);
 // router.patch("/:from-:to/", async (req, res) => {
 //   const userId = req.session.userId;
 //   const { from, to } = req.params;

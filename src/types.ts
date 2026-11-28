@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
 
 export type FileRecord = {
-  parent?: string;
+  parent: "/" | ObjectId;
   UploadType: string;
   ownerId: ObjectId;
   originalName: string;

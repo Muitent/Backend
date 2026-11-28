@@ -4,7 +4,9 @@ import { FolderModel } from "../models/folder.model.ts";
 import { FileModel } from "../models/file.model.ts";
 import path from "node:path";
 import { rm } from "node:fs/promises";
-import type { FolderRecord } from "../types.ts";
+import type { FolderRecord, FileRecord } from "../types.ts";
+const __dirname = import.meta.dirname;
+
 export const createFolder = async (
   req: Request<{ folderName: string[] }>,
   res: Response,
@@ -14,7 +16,6 @@ export const createFolder = async (
   const userId = new ObjectId(req.session.userId);
   let parent: ObjectId | "/" = "/";
   const childrenDir: string | undefined = [...folderArr].pop();
-  console.log("childrenDir", childrenDir);
   try {
     const duplicateFolder = await FolderModel.isDuplicateFolder(
       folderArr,
@@ -151,3 +152,37 @@ export const getFolder = async (
 //     }
 //   }
 // };
+
+export const deleteFolderAndFile = async (
+  req: Request<{ folderDeleteId: string }>,
+  res: Response,
+  next: NextFunction,
+) => {
+  let pathOfFile = path.join(__dirname, "../..", "storage");
+  const folderDeleteId: string = req.params.folderDeleteId;
+  if (!folderDeleteId && !ObjectId.isValid(folderDeleteId)) {
+    return res
+      .status(400)
+      .json({ error: "folderDeleteId must be required to params" });
+  } else {
+    deleteDirectory(new ObjectId(folderDeleteId));
+  }
+  // console.log(folder);
+  async function deleteDirectory(deleteId: ObjectId) {
+    try {
+      const [files, folders] = await FolderModel.findFileAndFolder(deleteId);
+      for (const file of files) {
+        pathOfFile = path.join(pathOfFile, file.storageName!);
+        await rm(pathOfFile);
+      }
+      for (const folder of folders) {
+        deleteDirectory(folder._id);
+        await FolderModel.deleteFolder(folder._id);
+      }
+      await FolderModel.deleteFolder(deleteId);
+      return res.status(204).end();
+    } catch (error) {
+      res.status(400).json({ error: error });
+    }
+  }
+};

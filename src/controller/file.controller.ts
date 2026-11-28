@@ -63,11 +63,11 @@ export const uploadFolderFile = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const ParentName = (req.params.folderName as string[])
+  let folderId = (req.params.folderId as string[])
     .filter(Boolean)
     .pop() as string;
-  console.log(ParentName);
-  console.log(req.url);
+  const folder_id: ObjectId = new ObjectId(folderId);
+
   // console.log("/files Calling", req.headers);
   let savedFilePath: string | undefined;
   const userId = req.session.userId;
@@ -82,8 +82,7 @@ export const uploadFolderFile = async (
     savedFilePath = req.file.path;
     const fileRecord: FileRecord = {
       UploadType: "file",
-
-      parent: ParentName,
+      parent: folder_id,
       ownerId: new ObjectId(userId),
       originalName: req.file.originalname,
       storageName: originalFileName,
@@ -94,7 +93,7 @@ export const uploadFolderFile = async (
     };
 
     const isFolderCreated = await FileModel.isFolderCreated(
-      ParentName,
+      folder_id,
       new ObjectId(userId),
     );
     if (!isFolderCreated) {
@@ -105,7 +104,7 @@ export const uploadFolderFile = async (
     // Save files info in folder children
     FileModel.saveFileIdInFolder(
       new ObjectId(userId),
-      ParentName,
+      folder_id,
       result.insertedId,
     );
 

@@ -17,18 +17,13 @@ import {
   uploadFolderFile,
 } from "../controller/file.controller.ts";
 import { requireAuth } from "../middleware/requireAuth.ts";
-const __dirname = import.meta.dirname;
 
 const router = Router();
 // Making folder
 
 router.post("/upload/file", requireAuth, upload.single("file"), uploadFile);
 
-router.post(
-  "/upload/*folderName/file",
-  upload.single("file"),
-  uploadFolderFile,
-);
+router.post("/upload/*folderId/file", upload.single("file"), uploadFolderFile);
 router.get("/", getFileAndFolder);
 router.put("/update/:updateId", updateFileName);
 router.delete("/:deleteId", deleteFile);
