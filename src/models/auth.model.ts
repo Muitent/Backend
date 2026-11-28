@@ -1,12 +1,7 @@
-interface User {
-  _id: ObjectId;
-  username: string;
-  email: string;
-  password: string;
-  createdAt: Date;
-}
 import { ObjectId } from "mongodb";
 import { getDb } from "../../config/db.ts";
+import type { User, profile } from "../types.ts";
+
 export const UserModel = {
   async findByEmail(email: string) {
     return getDb().collection<User>("users").findOne({ email: email });
@@ -19,5 +14,11 @@ export const UserModel = {
       password,
       createdAt,
     });
+  },
+  async getProfile(userId: ObjectId) {
+    return getDb()
+      .collection<profile>("users")
+      .find({ _id: new ObjectId(userId) })
+      .toArray();
   },
 };
