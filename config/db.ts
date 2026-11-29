@@ -1,74 +1,33 @@
-import { MongoClient, type Db } from "mongodb";
+import mongoose from "mongoose";
 import { config } from "../config/config.ts";
 
 // initialize variable
-export let client: MongoClient | undefined;
-let database: Db | undefined;
 
 export async function connectMongo(): Promise<any> {
-  const mongoClient = new MongoClient(config.mongodbUri, {
-    serverSelectionTimeoutMS: 5000,
-    appName: "storage_app",
-  });
-  await mongoClient.connect();
   try {
-    if (database) {
-      return database;
+    // Return existing connection if already connected (readyState === 1)
+    if (mongoose.connection.readyState === 1) {
+      return mongoose.connection;
     }
-    const db = mongoClient.db(config.databaseName);
-    await db.command({ ping: 1 });
-    await db.collection("users").createIndex({ email: 1 }, { unique: true });
-
-    await db.command({
-      collMod: "users",
-      validator: {
-        $jsonSchema: {
-          bsonType: "object",
-          required: ["username", "email", "password"],
-          properties: {
-            username: {
-              bsonType: "string",
-              description: "username Must be String",
-            },
-            email: {
-              bsonType: "string",
-              pattern: "^[^@]+@[^@]+\\.[^@]+$",
-              description: "Email Must Be Valid ",
-            },
-            password: {
-              bsonType: "string",
-              description: "password must be greater than 8 ",
-              minLength: 8,
-              maxLength: 120,
-            },
-          },
-        },
-      },
-      validationLevel: "strict",
-      validationAction: "error",
+    const connection = await mongoose.connect(config.mongodbUri, {
+      dbName: "storage_app",
     });
-
-    client = mongoClient;
-    database = db;
+    return connection.connection;
     console.log("Database Connected Successfully!");
   } catch (error) {
-    await client?.close();
-    throw error;
-    console.error("MongoDB has not been connected yet");
+    console.error("MongoDB has not been connected yet", error);
+    process.exit(1);
   }
-}
-export function getDb(): Db {
-  if (!database) {
-    throw new Error("Mongo is not Connected");
-  }
-  return database;
 }
 export async function closeMongo(): Promise<void> {
-  const activeClient = client;
-  ((client = undefined), (database = undefined));
-
-  if (activeClient) {
-    await activeClient.close();
-    console.log("MongoDB connection closed");
+  try {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close();
+      console.log("MongoDB connection closed.");
+    }
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error(`Error closing MongoDB connection: ${error.message}`);
+    }
   }
 }

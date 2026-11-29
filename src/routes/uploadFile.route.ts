@@ -25,7 +25,7 @@ router.post("/upload/file", requireAuth, upload.single("file"), uploadFile);
 
 router.post("/upload/*folderId/file", upload.single("file"), uploadFolderFile);
 router.get("/", getFileAndFolder);
-router.put("/update/:updateId", updateFileName);
+router.patch("/update/:updateId", updateFileName);
 router.delete("/:deleteId", deleteFile);
 
 export default router;

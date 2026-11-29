@@ -53,10 +53,7 @@ export const createFolder = async (
       }
       const response = await FolderModel.createFolder(folderRecord);
       if (ObjectId.isValid(parent)) {
-        await FolderModel.updateChildrenFolder(
-          parent as ObjectId,
-          response.insertedId,
-        );
+        await FolderModel.updateChildrenFolder(parent as ObjectId, response.id);
       }
       return response.insertedId;
     }

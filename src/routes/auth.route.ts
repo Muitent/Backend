@@ -4,6 +4,7 @@ import { getDb } from "../../config/db.ts";
 import bcrypt from "bcrypt";
 import { requireAuth } from "../middleware/requireAuth.ts";
 import { login, logout, register } from "../controller/auth.controller.ts";
+import { userProfile } from "../controller/User.controller.ts";
 const router = Router();
 
 interface User {
@@ -16,7 +17,7 @@ interface User {
 // Register
 router.post("/register", register);
 router.post("/login", login);
-router.get("/me", requireAuth);
+router.get("/me", requireAuth, userProfile);
 router.post("/logout", requireAuth, logout);
 
 export default router;
