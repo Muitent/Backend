@@ -13,8 +13,13 @@ const folderSchema = new mongoose.Schema<FolderRecord>(
   {
     parent: {
       type: Schema.Types.Mixed,
-      emum: ["/", ObjectId],
       required: true,
+      validate: {
+        validator: function (value) {
+          return value === "/" || mongoose.Types.ObjectId.isValid(value);
+        },
+        message: "Parent must be either '/' or a valid object",
+      },
     },
 
     ownerId: {
@@ -22,6 +27,7 @@ const folderSchema = new mongoose.Schema<FolderRecord>(
       type: ObjectId,
     },
     uploadType: {
+      type: String,
       required: true,
       default: "folder",
     },

@@ -1,8 +1,7 @@
 import { type Request, type Response, type NextFunction } from "express";
-import { UserModel } from "../models/auth.model.ts";
+import { UserModel } from "../../resources/auth.model.ts";
 import bcrypt from "bcrypt";
-import { ObjectId } from "mongodb";
-
+import User from "../models/User.ts";
 export const register = async (
   req: Request,
   res: Response,
@@ -34,7 +33,7 @@ export const register = async (
         .json({ error: "Password Must be more than 8 character" });
     }
     const normalizeEmail = email.trim().toLocaleLowerCase();
-    const existingUser = await UserModel.findByEmail(normalizeEmail);
+    const existingUser = await User.findOne({ email: normalizeEmail }).exec();
     if (existingUser) {
       return res
         .status(409)
@@ -42,8 +41,7 @@ export const register = async (
     }
 
     const passwordHash = await bcrypt.hash(password, 14);
-    const result = await UserModel.createUser({
-      _id: new ObjectId(),
+    const result = await User.create({
       username: normalizedName,
       email: normalizeEmail,
       password: passwordHash,
@@ -52,7 +50,7 @@ export const register = async (
 
     return res.status(201).json({
       message: "Registered successful. Please log in",
-      userId: result.insertedId.toString(),
+      userId: result.id.toString(),
     });
   } catch (error) {
     // Handles a duplicate-email race condition from the unique index.

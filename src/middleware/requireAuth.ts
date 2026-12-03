@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { ObjectId } from "mongodb";
-import { getDb } from "../../config/db.ts";
+import User from "../models/User.ts";
 
 export async function requireAuth(
   req: Request,
@@ -16,9 +16,7 @@ export async function requireAuth(
   }
 
   try {
-    const user = await getDb()
-      .collection("users")
-      .findOne({ _id: new ObjectId(userId) });
+    const user = await User.findById({ _id: new ObjectId(userId) });
 
     if (!user) {
       req.session.destroy((err) => {

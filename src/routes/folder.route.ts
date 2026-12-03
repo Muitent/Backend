@@ -9,7 +9,6 @@ const router: Router = Router();
 
 // Making Folder
 router.post("/create/*folderName", createFolder);
-// router.post(
 //   "/upload/*folderName/file",
 //   upload.single("file"),
 //   async (req: Request, res, next) => {
@@ -81,28 +80,6 @@ router.post("/create/*folderName", createFolder);
 //   },
 // );
 router.get("/*folderName", getFolder);
-// router.put(
-//   "/updateFolder/:folderId",
-//   async (
-//     req: Request<{ folderId: string }>,
-//     res: Response,
-//     next: NextFunction,
-//   ) => {},
-// );
-
-// router.delete(
-//   "/:folderDeleteId",
-//   async (
-//     req: Request<{ folderDeleteId: string }>,
-//     res: Response,
-//     next: NextFunction,
-//   ) => {
-
-// );
-interface Move {
-  prevFolderName: string;
-  uploadType: string;
-}
 router.delete("/:folderDeleteId", deleteFolderAndFile);
 // router.patch("/:from-:to/", async (req, res) => {
 //   const userId = req.session.userId;

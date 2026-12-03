@@ -12,5 +12,11 @@
     "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "vfs/**/*"]
+  "include": [
+    "src/**/*",
+    "vfs/**/*",
+    "resources/folder.model.ts",
+    "resources/file.model.ts",
+    "resources/auth.model.ts"
+  ]
 }

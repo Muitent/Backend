@@ -12,13 +12,25 @@ export async function connectMongo(): Promise<any> {
     const connection = await mongoose.connect(config.mongodbUri, {
       dbName: "storage_app",
     });
-    return connection.connection;
     console.log("Database Connected Successfully!");
+    return connection.connection;
   } catch (error) {
     console.error("MongoDB has not been connected yet", error);
     process.exit(1);
   }
 }
+mongoose.connection.on("connected", () => {
+  console.log("MongoDB Connected Successfully!");
+});
+mongoose.connection.on("disconnected", () => {
+  console.log("MongoDb Disconnected Success");
+});
+mongoose.connection.on("error", (error) => {
+  console.error("MongoDB Connection error: ", error);
+});
+mongoose.connection.on("reconnected", () => {
+  console.log("MongoDB Reconnected!");
+});
 export async function closeMongo(): Promise<void> {
   try {
     if (mongoose.connection.readyState !== 0) {

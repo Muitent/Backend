@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { ObjectId } from "mongodb";
-import { getDb } from "../../config/db.ts";
 import bcrypt from "bcrypt";
 import { requireAuth } from "../middleware/requireAuth.ts";
 import { login, logout, register } from "../controller/auth.controller.ts";

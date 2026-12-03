@@ -1,10 +1,10 @@
 import { type Response, type Request, type NextFunction } from "express";
 import { ObjectId } from "mongodb";
-import { FolderModel } from "../models/folder.model.ts";
-import { FileModel } from "../models/file.model.ts";
 import path from "node:path";
 import { rm } from "node:fs/promises";
-import type { FolderRecord, FileRecord } from "../types.ts";
+import type { FolderRecord } from "../types.ts";
+import Folder from "../models/Folder.ts";
+import File from "../models/File.ts";
 const __dirname = import.meta.dirname;
 
 export const createFolder = async (
@@ -17,10 +17,11 @@ export const createFolder = async (
   let parent: ObjectId | "/" = "/";
   const childrenDir: string | undefined = [...folderArr].pop();
   try {
-    const duplicateFolder = await FolderModel.isDuplicateFolder(
-      folderArr,
-      userId,
-    );
+    const duplicateFolder = await Folder.findOne({
+      folderPath: folderArr,
+      ownerId: userId,
+    });
+
     if (duplicateFolder) {
       return res.status(400).json({ error: "Folder Already Created!!" });
     }
@@ -47,15 +48,19 @@ export const createFolder = async (
         uploadType: "folder",
       };
 
-      const existFolder = await FolderModel.existFolder(folderName);
+      const existFolder = await Folder.findOne({ folderName: folderName });
       if (existFolder) {
         return existFolder._id;
       }
-      const response = await FolderModel.createFolder(folderRecord);
+      const response = await Folder.insertOne(folderRecord);
       if (ObjectId.isValid(parent)) {
-        await FolderModel.updateChildrenFolder(parent as ObjectId, response.id);
+        await Folder.findByIdAndUpdate(
+          { id: parent },
+          { $push: { children: response.id } },
+          { returnDocument: "after" },
+        );
       }
-      return response.insertedId;
+      return new ObjectId(response.id);
     }
   } catch (error) {
     console.error(error);
@@ -68,10 +73,16 @@ export const getFolder = async (
   next: NextFunction,
 ) => {
   const userId: ObjectId = new ObjectId(req.session.userId);
-
+  interface IFile {
+    ownerId: ObjectId;
+    parent: string;
+  }
   let folderName: string | undefined = req.params.folderName.pop();
   try {
-    const [file, folder] = await FileModel.getFileAndFolder(userId, folderName);
+    const [file, folder] = await Promise.all([
+      File.find({ ownerId: userId }).lean(),
+      Folder.find({ ownerId: userId, parent: folderName }).lean(),
+    ]);
     if (!file) {
       res.status(404).json({ error: "File Not Found" });
     }
@@ -167,16 +178,19 @@ export const deleteFolderAndFile = async (
   // console.log(folder);
   async function deleteDirectory(deleteId: ObjectId) {
     try {
-      const [files, folders] = await FolderModel.findFileAndFolder(deleteId);
+      const [files, folders] = await Promise.all([
+        File.find({ parent: deleteId }).exec(),
+        Folder.find({ parent: deleteId }).exec(),
+      ]);
       for (const file of files) {
         pathOfFile = path.join(pathOfFile, file.storageName!);
         await rm(pathOfFile);
       }
       for (const folder of folders) {
         deleteDirectory(folder._id);
-        await FolderModel.deleteFolder(folder._id);
+        await Folder.deleteOne({ _id: deleteId });
       }
-      await FolderModel.deleteFolder(deleteId);
+      await Folder.deleteOne({ _id: deleteId });
       return res.status(204).end();
     } catch (error) {
       res.status(400).json({ error: error });

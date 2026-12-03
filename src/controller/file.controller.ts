@@ -1,11 +1,12 @@
 import { type NextFunction, type Request, type Response } from "express";
-import { FileModel } from "../models/file.model.ts";
 import { ObjectId } from "mongodb";
 import { originalFileName, upload } from "../middleware/upload.ts";
 import path from "node:path";
-import { unlink } from "node:fs/promises";
-import { UserModel } from "../models/auth.model.ts";
-import type { FileRecord, FolderRecord } from "../types.ts";
+import { rm, unlink } from "node:fs/promises";
+import type { FileRecord } from "../types.ts";
+import File from "../models/File.ts";
+import Folder from "../models/Folder.ts";
+const __dirname = import.meta.dirname;
 
 export const uploadFile = async (
   req: Request,
@@ -38,13 +39,15 @@ export const uploadFile = async (
       size: req.file.size,
       createdAt: new Date(),
     };
-    const result = await FileModel.saveFile(fileRecord);
+    const result = await File.create(fileRecord);
+    if (!result) {
+      return res.status(404).json({ message: "File Upload failed" });
+    }
 
     return res.status(201).json({
       message: "file Uploaded Successfully",
       file: {
         ownerId: userId,
-        id: result.insertedId.toString(),
         size: fileRecord.size,
         mimeType: fileRecord.mimeType,
         createdAt: fileRecord.createdAt,
@@ -67,7 +70,7 @@ export const uploadFolderFile = async (
     .filter(Boolean)
     .pop() as string;
   const folder_id: ObjectId = new ObjectId(folderId);
-
+  console.log("folder_id", folder_id);
   // console.log("/files Calling", req.headers);
   let savedFilePath: string | undefined;
   const userId = req.session.userId;
@@ -92,27 +95,26 @@ export const uploadFolderFile = async (
       createdAt: new Date(),
     };
 
-    const isFolderCreated = await FileModel.isFolderCreated(
-      folder_id,
-      new ObjectId(userId),
-    );
+    const isFolderCreated = await File.findOne({
+      ownerId: new ObjectId(userId),
+      _id: folderId,
+    });
     if (!isFolderCreated) {
       return res.status(400).json({ error: "Folder Not Created" });
     }
-    const result = await FileModel.createFileRecord(fileRecord);
+    const result = await File.create(fileRecord);
 
     // Save files info in folder children
-    FileModel.saveFileIdInFolder(
-      new ObjectId(userId),
-      folder_id,
-      result.insertedId,
-    );
+    File.updateOne(
+      { ownerId: new ObjectId(userId), _id: folder_id },
+      { $push: { children: { $each: [String(result.id)] } } },
+    ).exec();
 
     res.status(201).json({
       message: "file Uploaded Successfully",
       file: {
         ownerId: userId,
-        id: result.insertedId.toString(),
+        id: result.id,
         size: fileRecord.size,
         mimeType: fileRecord.mimeType,
         createdAt: fileRecord.createdAt,
@@ -134,7 +136,10 @@ export const getFileAndFolder = async (
   const userId: ObjectId = new ObjectId(req.session.userId);
   let parent = "/";
   try {
-    const [file, folder] = await FileModel.getFileAndFolder(userId, parent);
+    const [file, folder] = await Promise.all([
+      File.find({ ownerId: userId }).lean(),
+      Folder.find({ ownerId: userId, parent: parent }).lean(),
+    ]);
     res.status(200).json({ file, folder });
   } catch (error) {
     res.status(404).json({ message: "File Not Found", error });
@@ -168,11 +173,11 @@ export const updateFileName = async (
     }
 
     console.log(req.body);
-    const updateFileName = await FileModel.updateFileName(
-      userId,
-      updatedName,
-      validId,
-    );
+    const updateFileName = await File.updateOne(
+      { _id: validId, ownerId: userId },
+      { $set: { originalName: updatedName } },
+      { upsert: true },
+    ).exec();
     return res.status(200).json({
       message: "Update Successfully",
       success: true,
@@ -194,6 +199,8 @@ export const deleteFile = async (
 ) => {
   const { deleteId } = req.params || null;
   const userId: ObjectId = new ObjectId(req.session.userId);
+  let filePath = path.join(__dirname, "../..", "storage", originalFileName);
+  console.log(filePath);
   if (!userId) {
     return res
       .status(401)
@@ -207,8 +214,9 @@ export const deleteFile = async (
     return res.status(404).json({ message: "Delete id is not be Null" });
   }
   try {
-    await FileModel.deleteFile(validDeleteId, userId);
-    res.status(204).json({ message: "File Deleted Successfully" });
+    await File.deleteOne({ _id: validDeleteId, ownerId: userId });
+    await rm(filePath, { recursive: true });
+    return res.status(204).json({ message: "File Deleted Successfully" });
   } catch (error) {
     return res
       .status(500)

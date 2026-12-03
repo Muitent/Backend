@@ -4,11 +4,7 @@ import {
   type Request,
   type Response,
 } from "express";
-import { originalFileName, upload } from "../middleware/upload.ts";
-import { getDb } from "../../config/db.ts";
-import { rm, unlink } from "node:fs/promises";
-import { ObjectId } from "mongodb";
-import path from "node:path";
+import { upload } from "../middleware/upload.ts";
 import {
   deleteFile,
   getFileAndFolder,
